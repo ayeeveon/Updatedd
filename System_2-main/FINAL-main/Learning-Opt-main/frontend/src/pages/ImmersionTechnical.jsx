@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
+import axios from "axios";
 
 const writtenMaxScores = {
   WI: 10,
@@ -15,35 +16,19 @@ const writtenMaxScores = {
   PO: 15,
   HR: 10,
   APPDEV: 20,
-  TECH: 46,
+  TECH: 40,
   DS: 10,
 };
 
 const PERFORMANCE_SCALE = [
-  [0, 60],
-  [1, 75],
-  [1.2, 75],
-  [1.4, 75],
-  [1.6, 76],
-  [1.8, 77],
-  [1.9, 78],
-  [2, 79],
-  [2.2, 80],
-  [2.4, 81],
-  [2.6, 82],
-  [2.8, 83],
-  [2.9, 84],
-  [3, 85],
-  [3.2, 86],
-  [3.4, 87],
-  [3.6, 88],
-  [3.8, 89],
-  [4, 95],
-  [4.2, 96],
-  [4.4, 97],
-  [4.6, 98],
-  [4.8, 99],
-  [5, 100],
+  [0, 60], [1, 75], [1.2, 75],
+  [1.4, 75], [1.6, 76], [1.8, 77], 
+  [1.9, 78], [2, 79], [2.2, 80],
+  [2.4, 81], [2.6, 82], [2.8, 83],
+  [2.9, 84], [3, 85], [3.2, 86],
+  [3.4, 87], [3.6, 88], [3.8, 89],
+  [4, 95], [4.2, 96], [4.4, 97],
+  [4.6, 98], [4.8, 99], [5, 100]
 ];
 
 const supportDepartments = ["ACCTG", "ERT", "HSN", "HS", "ER"];
@@ -55,10 +40,9 @@ export default function ImmersionTechnical() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Determine which page is active by checking pathname
   const path = location.pathname.toLowerCase();
   const isProduction = path.includes("/production/");
-  const isSupport = path.includes("/records/"); // Support page
+  const isSupport = path.includes("/records/");
   const isTechnical = path.includes("/technical/");
 
   const [rows, setRows] = useState(() => {
@@ -99,7 +83,7 @@ export default function ImmersionTechnical() {
     if (isSupport) return supportDepartments.includes(dept);
     if (isProduction) return productionDepartments.includes(dept);
     if (isTechnical) return technicalDepartments.includes(dept);
-    return true; // If none matched, show all
+    return true;
   });
 
   const handleGradeChange = (rowIndex, field, value) => {
@@ -126,7 +110,7 @@ export default function ImmersionTechnical() {
 
     const num = parseFloat(value);
     if (!isNaN(num) && num >= 0 && num <= 5) {
-      if (/^\d*\.?\d{0,2}$/.test(value)) {
+      if (/^\d*\.?\d{0,1}$/.test(value)) {
         setRows((prev) => {
           const updated = [...prev];
           updated[rowIndex].performance = value;
@@ -151,40 +135,32 @@ export default function ImmersionTechnical() {
   };
 
   const totalScoreFields = [
-    "WI",
-    "CO",
-    "5S",
-    "BO",
-    "CBO",
-    "SDG", // NTOP
-    "OHSA",
-    "WE",
-    "UJC",
-    "ISO",
-    "PO",
-    "HR", // WVS
-    "APPDEV", // EQUIP
-    "TECH",
-    "DS", // ASSESSMENT
+    "WI", "CO", "5S", "BO", "CBO", "SDG",      // NTOP
+    "OHSA", "WE", "UJC", "ISO", "PO", "HR",   // WVS
+    "APPDEV",                                  // EQUIP
+    "TECH", "DS"               // ASSESSMENT
   ];
 
   const computeResults = (grades, performanceValue) => {
-    // Only sum the grades from NTOP to Assessment
     const writtenTotal = totalScoreFields.reduce(
       (sum, key) => sum + (parseInt(grades[key], 10) || 0),
       0
     );
-    const writtenRating = ((writtenTotal / 201) * 50 + 50).toFixed(2);
-    const perfRating = lookupPerformanceGrade(performanceValue);
+
+    const writtenWorksScore = ((writtenTotal / 201) * 50) + 50;
+    const performanceRating = lookupPerformanceGrade(performanceValue);
+
     const finalGrade = (
-      parseFloat(writtenRating) * 0.3 +
-      parseFloat(perfRating) * 0.7
+      writtenWorksScore * 0.3 +
+      performanceRating * 0.7
     ).toFixed(2);
-    const remarks = finalGrade < 75 ? "INCOMPLETE" : "COMPLETE";
+
+    const remarks = finalGrade < 75 ? "INCOMPLETE" : "PASSED";
+
     return {
       writtenTotal,
-      writtenRating,
-      performanceRating: perfRating,
+      writtenWorksScore: writtenWorksScore.toFixed(2),
+      performanceRating,
       finalGrade,
       remarks,
     };
@@ -199,43 +175,35 @@ export default function ImmersionTechnical() {
   const btnHoverColor = "hover:bg- bg-[#a361ef]";
   const btnActiveColor = "bg-[#6f5ad5]";
 
-  // Arrow key navigation handler
-  const handleKeyDown = (e, row, col) => {
-    const key = e.key;
-    if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(key)) return;
+  // Total inputs per row: 1 (performance) + number of written score fields
+  const totalColumns = 1 + Object.keys(writtenMaxScores).length;
+
+  const handleKeyDown = (e, rowIndex, colIndex) => {
+    if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) return;
 
     e.preventDefault();
 
-    // Number of columns: 1 performance + number of writtenMaxScores columns
-    const totalCols = 1 + Object.keys(writtenMaxScores).length;
-    const totalRows = filteredRows.length;
+    let newRow = rowIndex;
+    let newCol = colIndex;
 
-    let newRow = row;
-    let newCol = col;
-
-    switch (key) {
+    switch (e.key) {
       case "ArrowUp":
-        newRow = row > 0 ? row - 1 : row;
+        newRow = rowIndex > 0 ? rowIndex - 1 : rowIndex;
         break;
       case "ArrowDown":
-        newRow = row < totalRows - 1 ? row + 1 : row;
+        newRow = rowIndex < filteredRows.length - 1 ? rowIndex + 1 : rowIndex;
         break;
       case "ArrowLeft":
-        newCol = col > 0 ? col - 1 : col;
+        newCol = colIndex > 0 ? colIndex - 1 : colIndex;
         break;
       case "ArrowRight":
-        newCol = col < totalCols - 1 ? col + 1 : col;
+        newCol = colIndex < totalColumns - 1 ? colIndex + 1 : colIndex;
         break;
     }
 
-    // Select input with matching data-row and data-col
-    const selector = `input[data-row="${newRow}"][data-col="${newCol}"]`;
-    const nextInput = document.querySelector(selector);
-
-    if (nextInput) {
-      nextInput.focus();
-      nextInput.select();
-    }
+    const inputSelector = `input[data-row='${newRow}'][data-col='${newCol}']`;
+    const nextInput = document.querySelector(inputSelector);
+    if (nextInput) nextInput.focus();
   };
 
   // Prepare data for Excel generation (similar to GradePreview)
@@ -309,7 +277,7 @@ export default function ImmersionTechnical() {
           </button>
         </div>
       </div>
-      
+
       {/* Navigation Buttons */}
       <div className="mb-1 flex flex-wrap gap-4">
         <button
@@ -475,7 +443,7 @@ export default function ImmersionTechnical() {
                       ))}
 
                       <td className={cellStyle}>{result.writtenTotal}</td>
-                      <td className={cellStyle}>{result.writtenRating}</td>
+                      <td className={cellStyle}>{result.writtenWorksScore}</td>
                       <td className={cellStyle}>{result.performanceRating}</td>
                       <td className={cellStyle}>{result.finalGrade}</td>
                       <td className={cellStyle} style={remarksStyle}>

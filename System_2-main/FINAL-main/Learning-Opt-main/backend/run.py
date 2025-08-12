@@ -491,7 +491,8 @@ def generate_excel_from_json():
         score_mapping = {
             "wi": 8, "co": 9, "5s": 10, "bo": 11, "cbo": 12, "sdg": 13,
             "ohsa": 14, "we": 15, "ujc": 16, "iso": 17, "po": 18, "hr": 19,
-            "perdev": 21, "supp": 26,"ds": 29
+            "appdev": 20, "perdev": 21, "wi (equip)": 22, "elex": 23, "cm": 24,
+            "spc": 25, "supp": 26, "tech": 27, "prod": 28, "ds": 29
         }
 
         def has_name(student):

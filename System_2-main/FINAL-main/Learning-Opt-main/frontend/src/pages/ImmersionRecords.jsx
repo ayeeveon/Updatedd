@@ -110,7 +110,7 @@ export default function ImmersionRecords() {
 
     const num = parseFloat(value);
     if (!isNaN(num) && num >= 0 && num <= 5) {
-      if (/^\d*\.?\d{0,2}$/.test(value)) {
+      if (/^\d*\.?\d{0,1}$/.test(value)) {
         setRows((prev) => {
           const updated = [...prev];
           updated[rowIndex].performance = value;

@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
+import axios from "axios";
 
 const writtenMaxScores = {
   WI: 10,
@@ -14,7 +15,7 @@ const writtenMaxScores = {
   ISO: 10,
   PO: 15,
   HR: 10,
-  WI: 10,
+  "WI (EQUIP)": 10,
   ELEX: 10,
   CM: 10,
   SPC: 10,
@@ -112,7 +113,7 @@ export default function ImmersionProduction() {
 
     const num = parseFloat(value);
     if (!isNaN(num) && num >= 0 && num <= 5) {
-      if (/^\d*\.?\d{0,2}$/.test(value)) {
+      if (/^\d*\.?\d{0,1}$/.test(value)) {
         setRows((prev) => {
           const updated = [...prev];
           updated[rowIndex].performance = value;
