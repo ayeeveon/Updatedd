@@ -22,7 +22,7 @@ const writtenMaxScores = {
 
 const PERFORMANCE_SCALE = [
   [0, 60], [1, 75], [1.2, 75],
-  [1.4, 75], [1.6, 76], [1.8, 77], 
+  [1.4, 75], [1.6, 76], [1.8, 77],
   [1.9, 78], [2, 79], [2.2, 80],
   [2.4, 81], [2.6, 82], [2.8, 83],
   [2.9, 84], [3, 85], [3.2, 86],
@@ -78,6 +78,27 @@ export default function ImmersionTechnical() {
     });
   });
 
+  const isRowComplete = (row) => {
+    const allWrittenFilled = Object.keys(writtenMaxScores).every(
+      (key) => row.grades[key] !== "" && !isNaN(row.grades[key])
+    );
+    const performanceValid =
+      row.performance !== "" &&
+      !isNaN(parseFloat(row.performance)) &&
+      parseFloat(row.performance) >= 0 &&
+      parseFloat(row.performance) <= 5;
+    return allWrittenFilled && performanceValid;
+  };
+
+  const sortRowsByFinalGrade = (inputRows) => {
+    const sorted = [...inputRows].sort((a, b) => {
+      const resultA = computeResults(a.grades, a.performance);
+      const resultB = computeResults(b.grades, b.performance);
+      return parseFloat(resultB.finalGrade) - parseFloat(resultA.finalGrade);
+    });
+    return sorted;
+  };
+
   const filteredRows = rows.filter((row) => {
     const dept = (row["DEPARTMENT"] || "").toUpperCase().trim();
     if (isSupport) return supportDepartments.includes(dept);
@@ -91,10 +112,13 @@ export default function ImmersionTechnical() {
     const max = writtenMaxScores[field];
     const numeric = parseInt(value, 10);
     if (!isNaN(numeric) && numeric > max) return;
+
     setRows((prev) => {
       const updated = [...prev];
       updated[rowIndex].grades[field] = value;
-      return updated;
+
+      const isComplete = isRowComplete(updated[rowIndex]);
+      return isComplete ? sortRowsByFinalGrade(updated) : updated;
     });
   };
 
@@ -109,14 +133,14 @@ export default function ImmersionTechnical() {
     }
 
     const num = parseFloat(value);
-    if (!isNaN(num) && num >= 0 && num <= 5) {
-      if (/^\d*\.?\d{0,1}$/.test(value)) {
-        setRows((prev) => {
-          const updated = [...prev];
-          updated[rowIndex].performance = value;
-          return updated;
-        });
-      }
+    if (!isNaN(num) && num >= 0 && num <= 5 && /^\d*\.?\d{0,2}$/.test(value)) {
+      setRows((prev) => {
+        const updated = [...prev];
+        updated[rowIndex].performance = value;
+
+        const isComplete = isRowComplete(updated[rowIndex]);
+        return isComplete ? sortRowsByFinalGrade(updated) : updated;
+      });
     }
   };
 
@@ -135,10 +159,9 @@ export default function ImmersionTechnical() {
   };
 
   const totalScoreFields = [
-    "WI", "CO", "5S", "BO", "CBO", "SDG",      // NTOP
-    "OHSA", "WE", "UJC", "ISO", "PO", "HR",   // WVS
-    "APPDEV",                                  // EQUIP
-    "TECH", "DS"               // ASSESSMENT
+    "WI", "CO", "5S", "BO", "CBO", "SDG",
+    "OHSA", "WE", "UJC", "ISO", "PO", "HR",
+    "APPDEV", "TECH", "DS"
   ];
 
   const computeResults = (grades, performanceValue) => {
@@ -175,7 +198,6 @@ export default function ImmersionTechnical() {
   const btnHoverColor = "hover:bg- bg-[#a361ef]";
   const btnActiveColor = "bg-[#6f5ad5]";
 
-  // Total inputs per row: 1 (performance) + number of written score fields
   const totalColumns = 1 + Object.keys(writtenMaxScores).length;
 
   const handleKeyDown = (e, rowIndex, colIndex) => {
@@ -206,7 +228,6 @@ export default function ImmersionTechnical() {
     if (nextInput) nextInput.focus();
   };
 
-  // Prepare data for Excel generation (similar to GradePreview)
   const prepareExcelData = () => {
     return rows.map((row) => ({
       last_name: row["LAST NAME"] || "",

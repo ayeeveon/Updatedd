@@ -78,6 +78,27 @@ export default function ImmersionRecords() {
     });
   });
 
+  const isRowComplete = (row) => {
+    const allWrittenFilled = Object.keys(writtenMaxScores).every(
+      (key) => row.grades[key] !== "" && !isNaN(row.grades[key])
+    );
+    const performanceValid =
+      row.performance !== "" &&
+      !isNaN(parseFloat(row.performance)) &&
+      parseFloat(row.performance) >= 0 &&
+      parseFloat(row.performance) <= 5;
+    return allWrittenFilled && performanceValid;
+  };
+
+  const sortRowsByFinalGrade = (inputRows) => {
+    const sorted = [...inputRows].sort((a, b) => {
+      const resultA = computeResults(a.grades, a.performance);
+      const resultB = computeResults(b.grades, b.performance);
+      return parseFloat(resultB.finalGrade) - parseFloat(resultA.finalGrade);
+    });
+    return sorted;
+  };
+
   const filteredRows = rows.filter((row) => {
     const dept = (row["DEPARTMENT"] || "").toUpperCase().trim();
     if (isSupport) return supportDepartments.includes(dept);
@@ -91,23 +112,26 @@ export default function ImmersionRecords() {
     const max = writtenMaxScores[field];
     const numeric = parseInt(value, 10);
     if (!isNaN(numeric) && numeric > max) return;
+
     setRows((prev) => {
       const updated = [...prev];
       updated[rowIndex].grades[field] = value;
-      return updated;
+
+      const isComplete = isRowComplete(updated[rowIndex]);
+      return isComplete ? sortRowsByFinalGrade(updated) : updated;
     });
   };
 
   const handlePerformanceChange = (rowIndex, value) => {
     if (value === "") {
-      setRows((prev) => {
-        const updated = [...prev];
-        updated[rowIndex].performance = value;
-        return updated;
-      });
-      return;
-    }
+       setRows((prev) => {
+    const updated = [...prev];
+    updated[rowIndex].performance = value;
 
+    const isComplete = isRowComplete(updated[rowIndex]);
+    return isComplete ? sortRowsByFinalGrade(updated) : updated;
+  });
+};
     const num = parseFloat(value);
     if (!isNaN(num) && num >= 0 && num <= 5) {
       if (/^\d*\.?\d{0,1}$/.test(value)) {
