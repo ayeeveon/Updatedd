@@ -524,10 +524,17 @@ def generate_excel_from_json():
             for student in stu_list:
                 # Write basic fields except total_score
                 for key, col in basic_mapping.items():
-                    if key == "total_score":
+                    if key == "total_score":  # skip total_score (column 30)
                         continue
                     if is_top_left_merged_cell(ws, row_num, col):
-                        ws.cell(row=row_num, column=col, value=get_student_value(student, key) or "")
+                        val = get_student_value(student, key)
+                        if key == "over_all":
+                            val = to_number(val)  # Convert appraisal to number explicitly
+                        ws.cell(row=row_num, column=col, value=val or "")
+                        # Set numeric format if it's appraisal and a number
+                        if key == "over_all" and isinstance(val, (int, float)):
+                            ws.cell(row=row_num, column=col).number_format = '0.0'
+
 
                 # Write scores
                 for skey, col in score_mapping.items():
